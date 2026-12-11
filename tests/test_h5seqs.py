@@ -7,6 +7,7 @@ import h5py
 import numpy
 import pytest
 from cogent3.core.alphabet import AlphabetError
+from cogent3.core.annotation_db import GffAnnotationDb
 
 import cogent3_h5seqs
 
@@ -1789,6 +1790,31 @@ def test_made_seq_offset(suffix, name):
     # this is the annotation and slice offset
     assert start == offset[name]
     assert stop == len(s) + offset[name]
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        cogent3_h5seqs.UNALIGNED_SUFFIX,
+        cogent3_h5seqs.ALIGNED_SUFFIX,
+        cogent3_h5seqs.SPARSE_SUFFIX,
+    ],
+)
+def test_reversed_member_features_with_offset(suffix):
+    mk_cls = c3_make_funcs[suffix]
+    data = {"a": "AAACCCGGGAAT", "b": "AAACCCGGGAAT"}
+    db = GffAnnotationDb()
+    db.add_feature(seqid="a", biotype="gene", name="ga", spans=[(102, 106)])
+    coll = mk_cls(
+        data,
+        moltype="dna",
+        offset={"a": 100},
+        annotation_db=db,
+        storage_backend=suffix,
+    )
+    member = coll.rc().get_seq("a")
+    assert str(member) == "ATTCCCGGGTTT"
+    assert [str(f.get_slice()) for f in member.get_features(name="ga")] == ["ACCC"]
 
 
 def test_packed_encoding_no_ambiguity(dna_alpha):
